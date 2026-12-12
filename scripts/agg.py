@@ -19,11 +19,21 @@ def iso(s):
     try: return dt.datetime.strptime(s.strip(), '%d/%m/%Y').date()
     except Exception: return None
 by_ct = collections.Counter(); by_mun = collections.Counter(); by_wk = collections.Counter()
+# O T0 fica sempre "Registrada" no SGA (não passa por análise). Para ele, usa-se a situação
+# do cadastro (A3) da mesma UFPA, o que permite excluir T0 de cadastros reprovados.
+RANK = {'Aprovada': 0, 'Aguardando análise': 1, 'Devolvida para ajuste': 2, 'Registrada': 3, 'Outro': 4, 'Reprovada': 5}
+st_a3 = {}
+for r in rows:
+    if ativ(r.get('descricao', '')) == 'A3':
+        u = ((r.get('numero_contrato') or '').strip(), (r.get('cod_identificador') or '').strip())
+        s_ = ST.get((r.get('avaliacao') or '').strip(), 'Outro')
+        if u not in st_a3 or RANK[s_] < RANK[st_a3[u]]: st_a3[u] = s_
 seen = set()
 for r in rows:
     a = ativ(r.get('descricao', ''))
     st = ST.get((r.get('avaliacao') or '').strip(), 'Outro')
     c = (r.get('numero_contrato') or '').strip()
+    if a == 'T0': st = st_a3.get((c, (r.get('cod_identificador') or '').strip()), 'Sem cadastro')
     key = (c, a, r.get('cod_identificador'), r.get('codigo_atividade'))
     if key in seen: continue
     seen.add(key)
@@ -31,7 +41,7 @@ for r in rows:
     if a in ('A3', 'T0', 'A4') and r.get('municipio'):
         by_mun[(c, (r.get('uf') or '').strip(), r['municipio'].strip().title(), a, st)] += 1
     d = iso(r.get('data_execucao', ''))
-    if d and a in ('A3', 'T0'):
+    if d and a in ('A3', 'T0') and st != 'Reprovada':
         wk = d - dt.timedelta(days=d.weekday())
         by_wk[(wk.isoformat(), c, a)] += 1
 def dump(name, data):

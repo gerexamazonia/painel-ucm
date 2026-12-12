@@ -911,7 +911,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     <div class="uc-tile"><span class="k">Cadastros registrados</span><span class="v uc-k" data-source="resumo" data-field="a3_reg" data-fmt="int">—</span><span class="s"><span class="uc-k" data-source="resumo" data-field="a3_pct_reg" data-fmt="pct">—</span> da meta</span></div>
     <div class="uc-tile"><span class="k">Cadastros aprovados</span><span class="v uc-k" data-source="resumo" data-field="a3_aprov" data-fmt="int">—</span><span class="s"><span class="uc-k" data-source="resumo" data-field="a3_pct_aprov" data-fmt="pct">—</span> da meta</span></div>
     <div class="uc-tile"><span class="k">Aguardando análise</span><span class="v uc-k" data-source="resumo" data-field="a3_aguard" data-fmt="int">—</span><span class="s"><span class="uc-k" data-source="resumo" data-field="a3_dev" data-fmt="int">—</span> devolvidos · <span class="uc-k" data-source="resumo" data-field="a3_repr" data-fmt="int">—</span> reprovados</span></div>
-    <div class="uc-tile"><span class="k">Diagnósticos T0</span><span class="v uc-k" data-source="resumo" data-field="t0_reg" data-fmt="int">—</span><span class="s"><span class="uc-k" data-source="resumo" data-field="a4_reg" data-fmt="int">—</span> planos de ação registrados</span></div>
+    <div class="uc-tile"><span class="k">Diagnósticos T0</span><span class="v uc-k" data-source="resumo" data-field="t0_reg" data-fmt="int">—</span><span class="s"><span class="uc-k" data-source="resumo" data-field="t0_a3aprov" data-fmt="int">—</span> com cadastro aprovado · <span class="uc-k" data-source="resumo" data-field="a4_reg" data-fmt="int">—</span> planos de ação</span></div>
   </section>
 
   <div class="uc-grid">
@@ -923,7 +923,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     </section>
     <section class="uc-card" id="evolucao">
       <h2>Evolução dos cadastros</h2>
-      <p class="uc-note">Visitas de cadastro e diagnóstico registradas por semana de execução (barras) e total acumulado (linha).</p>
+      <p class="uc-note">Visitas de cadastro e diagnóstico registradas por semana de execução (barras) e total acumulado (linha), sem os cadastros reprovados.</p>
       <div class="uc-legend"><span><i class="sw0"></i>Cadastros na semana</span><span><i class="sw1"></i>Acumulado</span></div>
       <div class="uc-chart" id="evolucao-grafico" data-source="semanas"></div>
     </section>
@@ -1059,7 +1059,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
         o.a3_aguard = s(c, 'A3', 'Aguardando análise');
         o.a3_dev = s(c, 'A3', 'Devolvida para ajuste');
         o.a3_repr = s(c, 'A3', 'Reprovada');
-        o.t0_reg = s(c, 'T0');
+        o.t0_reg = s(c, 'T0') - s(c, 'T0', 'Reprovada');
+        o.t0_a3aprov = s(c, 'T0', 'Aprovada');
         o.a3_pct_reg = l.ufpas ? o.a3_reg / l.ufpas : 0;
         return o;
       });
@@ -1071,7 +1072,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     title: 'Resumo por filtro',
     description: 'Soma dos contratos para cada combinação de estado, gestor(a) e contrato (chave estado|gestor|lote, em que lote identifica o contrato, com "Todos").',
     fn: (exec_lote) => {
-      const F = ['ufpas', 'a3_aguard', 'a3_dev', 'a3_repr', 't0_reg'];
+      const F = ['ufpas', 'a3_aguard', 'a3_dev', 'a3_repr', 't0_reg', 't0_a3aprov'];
       for (const i of [1, 2, 3, 4, 5]) F.push(`a${i}_prev`, `a${i}_reg`, `a${i}_aprov`);
       const agg = (chave, set) => {
         const o = { chave, lotes_n: set.length, em_execucao_n: set.filter((l) => l.situacao === 'Em execução').length };
@@ -1091,7 +1092,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   dash.calc('semanas', {
     inputs: ['sga_semana', 'lotes'],
     title: 'Cadastros por semana',
-    description: 'Visitas de cadastro e diagnóstico registradas no SGA por semana de execução e acumulado, para cada combinação de filtros.',
+    description: 'Visitas de cadastro e diagnóstico registradas no SGA (exceto reprovadas) por semana de execução e acumulado, para cada combinação de filtros.',
     fn: (sga_semana, lotes) => {
       const byC = new Map(lotes.map((l) => [l.contrato, l]));
       const weeks = [...new Set(sga_semana.map((r) => r.semana))].sort();
@@ -1124,7 +1125,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         const o = m.get(k) || { chave: k, municipio: r.municipio, uf: r.uf, contrato: l.contrato, lote: l.lote, estado: l.estado, gestor: l.gestor, a3_reg: 0, a3_aprov: 0, a3_aguard: 0, t0_reg: 0, a4_reg: 0 };
         const q = Number(r.qtd);
         if (r.atividade === 'A3') { if (r.status !== 'Reprovada') o.a3_reg += q; if (r.status === 'Aprovada') o.a3_aprov += q; if (r.status === 'Aguardando análise') o.a3_aguard += q; }
-        if (r.atividade === 'T0') o.t0_reg += q;
+        if (r.atividade === 'T0' && r.status !== 'Reprovada') o.t0_reg += q;
         if (r.atividade === 'A4' && r.status !== 'Reprovada') o.a4_reg += q;
         m.set(k, o);
       }
