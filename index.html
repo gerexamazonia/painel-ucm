@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Painel UcM · Execução</title>
 <meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2F6B3E">
+<link rel="icon" type="image/png" sizes="32x32" href="icones/favicon-32.png">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Painel UcM">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
 :root{
   --font-anthropic-sans:"Segoe UI",Calibri,"Helvetica Neue",Arial,sans-serif;
@@ -1482,5 +1490,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
 </script>
 
 </div>
+<script>
+  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+</script>
 </body>
 </html>
