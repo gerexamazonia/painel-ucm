@@ -1,5 +1,6 @@
 # Lê o "Cronograma UcM (Demanda Presidência).xlsx" e extrai, por contrato, as datas de
-# Início e Fim previstos de cada atividade (colunas G e H das abas 0072026 ... 0222026).
+# Início e Fim previstos de cada atividade (colunas G e H das abas 0072026 ... 0222026)
+# e a quantidade prevista (meta, coluna E).
 # Não lê nomes de pessoas (gestores) nem valores financeiros.
 #
 # Uso: python3 scripts/cronograma.py <cronograma.xlsx> <saida.json> "<data de modificação do arquivo>"
@@ -72,7 +73,14 @@ for nome in wb.sheetnames:
             avisos.append(f'{contrato} atividade {int(n)}: Fim previsto ilegível ({vf!r})')
         if ini and fim and fim < ini:
             avisos.append(f'{contrato} atividade {int(n)}: Fim previsto ({fim}) antes do Início ({ini})')
-        ativ.append({'n': int(n), 'rota': str(ws.cell(r, 2).value or '').split(' - ')[0].strip(),
+        q = ws.cell(r, 5).value
+        if isinstance(q, str):
+            q = q.strip().replace('.', '').replace(',', '.')
+            try: q = float(q)
+            except ValueError:
+                avisos.append(f'{contrato} atividade {int(n)}: Qtd prevista ilegível ({ws.cell(r, 5).value!r})'); q = None
+        qtd = int(q) if isinstance(q, (int, float)) and float(q).is_integer() else q
+        ativ.append({'n': int(n), 'qtd': qtd, 'rota': str(ws.cell(r, 2).value or '').split(' - ')[0].strip(),
                      'atividade': str(ws.cell(r, 3).value or '').strip(), 'inicio': ini, 'fim': fim,
                      'fonte': 'plano' if 'plano' in (fi, ff) else ('edital' if 'edital' in (fi, ff) else ''),
                      'status': str(ws.cell(r, 10).value or '').strip()})

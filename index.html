@@ -1045,7 +1045,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   dash.calc('exec_lote', {
     inputs: ['lotes', 'sga_contrato', 'cronograma'],
     title: 'Execução por contrato',
-    description: 'Metas e datas previstas do Cronograma UcM por contrato somadas às atividades registradas no SGA por contrato, atividade e situação da análise.',
+    description: 'Metas (Qtd prevista) e datas previstas do Cronograma UcM por contrato somadas às atividades registradas no SGA por contrato, atividade e situação da análise.',
     fn: (lotes, sga_contrato, cronograma) => {
       const cr = (c, ns) => (cronograma || []).filter((r) => r.contrato === c && ns.includes(Number(r.n)));
       const s = (c, a, st) => sga_contrato.filter((r) => r.contrato === c && r.atividade === a && (!st || r.status === st)).reduce((t, r) => t + Number(r.qtd), 0);
@@ -1063,13 +1063,17 @@ svg.leaflet-image-layer.leaflet-interactive path {
         const r1 = cr(c, [1, 2, 3, 4]), fins = r1.map((r) => r.fim).filter(Boolean).sort(), inis = r1.map((r) => r.inicio).filter(Boolean).sort();
         if (fins.length) { o.prazo_rota1 = fins[fins.length - 1]; o.prazo_fonte = r1.some((r) => r.fonte === 'plano') ? 'Plano de Ação (datas informadas pelo gestor no Cronograma UcM)' : 'Cronograma UcM (data calculada pelo edital)'; }
         if (inis.length) o.r1_inicio = inis[0];
-        for (const r of cr(c, [1, 2, 3, 4, 5])) { o[`a${r.n}_ini`] = r.inicio || ''; o[`a${r.n}_fim`] = r.fim || ''; }
+        for (const r of cr(c, [1, 2, 3, 4, 5])) {
+          o[`a${r.n}_ini`] = r.inicio || ''; o[`a${r.n}_fim`] = r.fim || '';
+          const q = Number(r.qtd);
+          if (r.qtd !== undefined && r.qtd !== null && r.qtd !== '' && Number.isFinite(q)) { o[`a${r.n}_prev`] = q; if (r.n === 3) o.ufpas = q; o.meta_fonte = 'Cronograma UcM (Qtd prevista)'; }
+        }
         o.a3_aguard = s(c, 'A3', 'Aguardando análise');
         o.a3_dev = s(c, 'A3', 'Devolvida para ajuste');
         o.a3_repr = s(c, 'A3', 'Reprovada');
         o.t0_reg = s(c, 'T0') - s(c, 'T0', 'Reprovada');
         o.t0_a3aprov = s(c, 'T0', 'Aprovada');
-        o.a3_pct_reg = l.ufpas ? o.a3_reg / l.ufpas : 0;
+        o.a3_pct_reg = o.ufpas ? o.a3_reg / o.ufpas : 0;
         return o;
       });
     },
