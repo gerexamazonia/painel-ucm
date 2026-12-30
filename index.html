@@ -995,7 +995,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
   <section class="uc-card" id="municipios">
     <h2>Execução por município</h2>
-    <p class="uc-note">Cadastros, diagnósticos T0 e planos de ação registrados no SGA, por município.</p>
+    <p class="uc-note">Meta de UFPAs (imóveis) de cada município, conforme o Anexo 5 do Edital 001/2026, comparada aos cadastros, diagnósticos T0 e planos de ação registrados no SGA. Clique no título de uma coluna para ordenar.</p>
     <div class="uc-tablebox">
       <table class="uc-table" id="tabela-municipios" data-source="mun_exec" data-row-key="chave">
         <thead><tr>
@@ -1003,8 +1003,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
           <th data-field="uf" data-k="uf">UF</th>
           <th data-field="contrato" data-k="contrato">Contrato</th>
           <th data-field="lote" data-k="lote" class="num uc-hide-narrow">Lote</th>
+          <th data-field="meta" data-k="meta" class="num" title="Meta de UFPAs (imóveis) do município — Edital 001/2026, Anexo 5, Quadro 5">Meta UFPAs</th>
           <th data-field="a3_reg" data-k="a3_reg" class="num">Cadastros</th>
+          <th data-field="pct_reg" data-k="pct_reg" class="num" title="Cadastros registrados (exceto reprovados) ÷ meta">% meta</th>
           <th data-field="a3_aprov" data-k="a3_aprov" class="num">Aprovados</th>
+          <th data-field="pct_aprov" data-k="pct_aprov" class="num uc-hide-narrow" title="Cadastros aprovados ÷ meta">% aprov.</th>
           <th data-field="a3_aguard" data-k="a3_aguard" class="num uc-hide-narrow">Aguard. análise</th>
           <th data-field="t0_reg" data-k="t0_reg" class="num uc-hide-narrow">T0</th>
           <th data-field="a4_reg" data-k="a4_reg" class="num uc-hide-narrow">Planos</th>
@@ -1124,23 +1127,34 @@ svg.leaflet-image-layer.leaflet-interactive path {
     },
   });
 
+  // Meta de UFPAs (imóveis) por município: Edital 001/2026, Anexo 5, Quadro 5.
+  // O edital grafa "Peixoto de Azeredo"; o nome oficial (IBGE) é Peixoto de Azevedo.
+  const META_MUN = [[1, "AC", "Feijó", 181], [1, "AC", "Manoel Urbano", 93], [1, "AC", "Rio Branco", 82], [1, "AC", "Sena Madureira", 137], [1, "AC", "Tarauacá", 101], [2, "AM", "Boca do Acre", 130], [2, "AM", "Canutama", 76], [3, "AM", "Apuí", 618], [3, "AM", "Humaitá", 125], [4, "AM", "Manicoré", 252], [5, "AM", "Itapiranga", 219], [5, "AM", "Maués", 130], [5, "RR", "Mucajaí", 31], [6, "MT", "Bom Jesus do Araguaia", 263], [6, "MT", "Cláudia", 24], [6, "MT", "Feliz Natal", 24], [6, "MT", "Nova Ubiratã", 24], [6, "MT", "Peixoto de Azevedo", 24], [6, "MT", "Querência", 25], [6, "MT", "São José do Xingu", 26], [7, "MT", "Comodoro", 352], [7, "MT", "Rondolândia", 270], [8, "MT", "Cotriguaçu", 58], [8, "MT", "Nova Bandeirantes", 155], [9, "PA", "Itaituba", 610], [10, "PA", "Jacareacanga", 95], [10, "PA", "Novo Progresso", 222], [10, "PA", "Trairão", 147], [11, "PA", "Altamira", 392], [11, "PA", "Anapu", 40], [11, "PA", "Medicilândia", 54], [12, "PA", "Uruará", 383], [13, "PA", "Placas", 144], [13, "PA", "Prainha", 246], [13, "PA", "Rurópolis", 118], [14, "PA", "Cumaru do Norte", 36], [14, "PA", "Itupiranga", 25], [14, "PA", "Marabá", 32], [14, "PA", "Santana do Araguaia", 36], [14, "PA", "São Félix do Xingu", 287], [15, "PA", "Dom Eliseu", 33], [15, "PA", "Paragominas", 43], [15, "PA", "Portel", 160], [15, "PA", "Rondon do Pará", 37], [15, "PA", "Ulianópolis", 24], [16, "RO", "Candeias do Jamari", 143], [16, "RO", "Nova Mamoré", 367], [16, "RO", "Porto Velho", 218]];
   dash.calc('mun_exec', {
     inputs: ['sga_municipio', 'lotes'],
     title: 'Execução por município',
-    description: 'Cadastros (exceto reprovados), aprovados, aguardando análise, diagnósticos T0 e planos de ação registrados no SGA por município.',
+    description: 'Meta de UFPAs (Anexo 5 do edital) e cadastros (exceto reprovados), aprovados, aguardando análise, diagnósticos T0 e planos de ação registrados no SGA por município.',
     fn: (sga_municipio, lotes) => {
+      const nrm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/'/g, '').toLowerCase().trim();
       const byC = new Map(lotes.map((l) => [l.contrato, l]));
+      const byL = new Map(lotes.map((l) => [Number(l.lote), l]));
       const m = new Map();
+      const novo = (l, municipio, uf, meta) => ({ chave: `${l.contrato}|${nrm(municipio)}`, municipio, uf, contrato: l.contrato, lote: l.lote, estado: l.estado, gestor: l.gestor, meta, a3_reg: 0, a3_aprov: 0, a3_aguard: 0, t0_reg: 0, a4_reg: 0 });
+      for (const [lote, uf, municipio, meta] of META_MUN) {
+        const l = byL.get(lote); if (!l) continue;
+        const o = novo(l, municipio, uf, meta); m.set(o.chave, o);
+      }
       for (const r of sga_municipio) {
         const l = byC.get(r.contrato); if (!l) continue;
-        const k = `${r.contrato}|${r.municipio}`;
-        const o = m.get(k) || { chave: k, municipio: r.municipio, uf: r.uf, contrato: l.contrato, lote: l.lote, estado: l.estado, gestor: l.gestor, a3_reg: 0, a3_aprov: 0, a3_aguard: 0, t0_reg: 0, a4_reg: 0 };
+        const k = `${r.contrato}|${nrm(r.municipio)}`;
+        const o = m.get(k) || novo(l, r.municipio, r.uf, 0);
         const q = Number(r.qtd);
         if (r.atividade === 'A3') { if (r.status !== 'Reprovada') o.a3_reg += q; if (r.status === 'Aprovada') o.a3_aprov += q; if (r.status === 'Aguardando análise') o.a3_aguard += q; }
         if (r.atividade === 'T0' && r.status !== 'Reprovada') o.t0_reg += q;
         if (r.atividade === 'A4' && r.status !== 'Reprovada') o.a4_reg += q;
         m.set(k, o);
       }
+      for (const o of m.values()) { o.pct_reg = o.meta ? o.a3_reg / o.meta : 0; o.pct_aprov = o.meta ? o.a3_aprov / o.meta : 0; }
       return [...m.values()];
     },
   });
@@ -1476,7 +1490,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     if (M.status !== 'ok') tm.replaceChildren();
     else tm.replaceChildren(...sortRows('tabela-municipios', M.data.filter(passa)).map((r) => {
       const tr = document.createElement('tr'); tr.dataset.key = r.chave;
-      tr.append(td(r.municipio), td(r.uf), td(r.contrato), td(String(r.lote), 'num uc-hide-narrow'), td(nf.format(r.a3_reg), 'num'), td(nf.format(r.a3_aprov), 'num'), td(nf.format(r.a3_aguard), 'num uc-hide-narrow'), td(nf.format(r.t0_reg), 'num uc-hide-narrow'), td(nf.format(r.a4_reg), 'num uc-hide-narrow'));
+      tr.append(td(r.municipio), td(r.uf), td(r.contrato), td(String(r.lote), 'num uc-hide-narrow'), td(r.meta ? nf.format(r.meta) : '—', 'num'), td(nf.format(r.a3_reg), 'num'), td(r.meta ? pctf.format(r.pct_reg) : '—', 'num'), td(nf.format(r.a3_aprov), 'num'), td(r.meta ? pctf.format(r.pct_aprov) : '—', 'num uc-hide-narrow'), td(nf.format(r.a3_aguard), 'num uc-hide-narrow'), td(nf.format(r.t0_reg), 'num uc-hide-narrow'), td(nf.format(r.a4_reg), 'num uc-hide-narrow'));
       tr.addEventListener('click', () => pickLote(r.lote)); return tr;
     }));
 
